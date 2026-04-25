@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>LEDGER — Trading Journal</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&family=Noto+Sans+Thai:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --bg: #fafaf8;
+  --surface: #ffffff;
+  --surface2: #f5f4f0;
+  --border: #e8e6e0;
+  --border2: #d4d1c8;
+  --text: #1a1916;
+  --muted: #7a786f;
+  --muted2: #b0aea6;
+  --green: #1a7a52;
+  --green-bg: #edf6f1;
+  --green-mid: #2da06b;
+  --red: #c0392b;
+  --red-bg: #fdf0ee;
+  --amber: #996600;
+  --amber-bg: #fdf8ec;
+  --purple: #5b4da8;
+  --purple-bg: #f0eef9;
+  --accent: #1a1916;
+  --radius: 14px;
+  --radius-sm: 8px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Noto Sans Thai', 'DM Sans', sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  min-height: 100vh;
+  padding-bottom: 80px;
+}
+
+/* BOTTOM NAV */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+  background: rgba(255,255,255,0.92);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-top: 1px solid var(--border);
+  display: flex;
+  padding: 8px 0 env(safe-area-inset-bottom, 8px);
+}
+.nav-item {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  gap: 3px; padding: 6px 4px; cursor: pointer;
+  border: none; background: none; color: var(--muted2);
+  font-family: 'Noto Sans Thai', 'DM Sans', sans-serif;
+  font-size: 10px; font-weight: 400; letter-spacing: 0.02em;
+  transition: color 0.2s;
+}
+.nav-item.active { color: var(--text); }
+.nav-icon {
+  width: 22px; height: 22px;
+  display: flex; align-items: center; justify-content: center;
+}
+.nav-dot {
+  width: 4px; height: 4px; border-radius: 50%; background: var(--text);
+  opacity: 0; transition: opacity 0.2s; margin-top: -2px;
+}
+.nav-item.active .nav-dot { opacity: 1; }
+
+/* HEADER */
+.page-header {
+  padding: 56px 20px 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.header-label {
+  font-size: 11px; color: var(--muted2);
+  letter-spacing: 0.12em; text-transform: uppercase;
+  font-family: 'DM Sans', sans-serif; font-weight: 400;
+  margin-bottom: 6px;
+}
+.header-title {
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-size: 34px; font-weight: 400; line-height: 1.1;
+  letter-spacing: -0.01em; color: var(--text);
+}
+.header-title em { font-style: italic; }
+
+/* SECTIONS */
+.section { display: none; }
+.section.active { display: block; }
+
+/* CONTENT PADDING */
+.content { padding: 16px 20px; }
+
+/* STAT SCROLL ROW */
+.stat-scroll {
+  display: flex; gap: 10px; overflow-x: auto; padding: 16px 20px;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+}
+.stat-scroll::-webkit-scrollbar { display: none; }
+.stat-pill {
+  flex-shrink: 0; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 12px;
+  padding: 14px 16px; min-width: 120px;
+}
+.stat-pill-label {
+  font-size: 10px; color: var(--muted2); text-transform: uppercase;
+  letter-spacing: 0.1em; margin-bottom: 6px;
+  font-family: 'DM Sans', sans-serif;
+}
+.stat-pill-val {
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-size: 22px; line-height: 1; color: var(--text);
+}
+.stat-pill-val.pos { color: var(--green); }
+.stat-pill-val.neg { color: var(--red); }
+
+/* CARD */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.card-header {
+  padding: 16px 18px 12px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.card-title {
+  font-size: 11px; color: var(--muted); text-transform: uppercase;
+  letter-spacing: 0.12em; font-family: 'DM Sans', sans-serif; font-weight: 400;
+}
+.card-body { padding: 0 18px 18px; }
+.chart-wrap { position: relative; height: 180px; }
+
+/* STATUS BARS */
+.status-item { padding: 10px 18px; border-bottom: 1px solid var(--border); }
+.status-item:last-child { border-bottom: none; }
+.status-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; }
+.status-name-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text); }
+.s-dot { width: 8px; height: 8px; border-radius: 50%; }
+.status-pct { font-size: 12px; color: var(--muted); font-family: 'DM Sans', sans-serif; }
+.prog-track { height: 4px; background: var(--surface2); border-radius: 2px; overflow: hidden; }
+.prog-fill { height: 100%; border-radius: 2px; }
+
+/* WEEK LIST */
+.week-item {
+  padding: 14px 18px; border-bottom: 1px solid var(--border);
+  display: grid; grid-template-columns: 1fr auto;
+  gap: 4px; cursor: default;
+  transition: background 0.15s;
+}
+.week-item:last-child { border-bottom: none; }
+.week-item:active { background: var(--surface2); }
+.week-top { display: flex; align-items: center; justify-content: space-between; }
+.week-name { font-size: 14px; font-weight: 500; color: var(--text); }
+.week-date { font-size: 11px; color: var(--muted2); margin-top: 2px; }
+.week-bottom { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; }
+.week-stats { display: flex; gap: 12px; }
+.week-stat { font-size: 11px; color: var(--muted); }
+.week-stat span { color: var(--text); font-weight: 500; }
+.net-val { font-family: 'Instrument Serif', serif; font-size: 18px; font-weight: 400; }
+.net-val.pos { color: var(--green); }
+.net-val.neg { color: var(--red); }
+
+/* BADGE */
+.badge {
+  display: inline-flex; align-items: center;
+  padding: 2px 8px; border-radius: 5px;
+  font-size: 10px; font-weight: 500; letter-spacing: 0.05em;
+  font-family: 'DM Sans', sans-serif;
+}
+.b-survival { background: var(--green-bg); color: var(--green); }
+.b-dead { background: var(--red-bg); color: var(--red); }
+.b-semi { background: var(--amber-bg); color: var(--amber); }
+.b-ultimate { background: var(--purple-bg); color: var(--purple); }
+
+/* FORM */
+.form-group { margin-bottom: 16px; }
+.form-label {
+  font-size: 11px; color: var(--muted); text-transform: uppercase;
+  letter-spacing: 0.1em; margin-bottom: 6px; display: block;
+  font-family: 'DM Sans', sans-serif;
+}
+.form-input, .form-select {
+  width: 100%; background: var(--surface2);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  color: var(--text); font-family: 'Noto Sans Thai', 'DM Sans', sans-serif;
+  font-size: 15px; padding: 12px 14px; outline: none;
+  -webkit-appearance: none; appearance: none;
+  transition: border-color 0.2s, background 0.2s;
+}
+.form-input:focus, .form-select:focus {
+  border-color: var(--border2); background: var(--surface);
+}
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.btn-save {
+  width: 100%; padding: 15px; border-radius: var(--radius-sm);
+  background: var(--text); color: var(--bg);
+  font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 500;
+  border: none; cursor: pointer; letter-spacing: 0.02em;
+  transition: opacity 0.2s, transform 0.1s;
+  margin-top: 4px;
+}
+.btn-save:active { transform: scale(0.98); opacity: 0.85; }
+
+/* TOAST */
+.toast {
+  position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(8px);
+  background: var(--text); color: var(--bg);
+  padding: 10px 20px; border-radius: 20px;
+  font-size: 13px; font-family: 'DM Sans', sans-serif;
+  opacity: 0; transition: all 0.3s; pointer-events: none; white-space: nowrap; z-index: 200;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* SUMMARY BANNER */
+.summary-banner {
+  background: var(--text); color: var(--bg);
+  border-radius: var(--radius); padding: 20px;
+  margin-bottom: 12px;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.banner-label { font-size: 11px; opacity: 0.5; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 4px; font-family: 'DM Sans', sans-serif; }
+.banner-val { font-family: 'Instrument Serif', serif; font-size: 32px; line-height: 1; }
+.banner-val.pos { color: #5ecfa0; }
+.banner-val.neg { color: #f08080; }
+.banner-right { text-align: right; }
+.banner-sub { font-size: 12px; opacity: 0.4; margin-top: 6px; }
+
+/* FADE ANIM */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.section.active .card,
+.section.active .stat-scroll,
+.section.active .summary-banner {
+  animation: fadeUp 0.3s ease both;
+}
+.section.active .card:nth-child(2) { animation-delay: 0.05s; }
+.section.active .card:nth-child(3) { animation-delay: 0.1s; }
+.section.active .card:nth-child(4) { animation-delay: 0.15s; }
+</style>
+</head>
+<body>
+
+<div id="tab-overview" class="section active">
+  <div class="page-header">
+    <div class="header-label">Trading Journal</div>
+    <div class="header-title"><em>Overview</em></div>
+  </div>
+
+  <div class="stat-scroll" id="stat-scroll"></div>
+
+  <div class="content">
+    <div class="summary-banner" id="summary-banner"></div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Cumulative P&L</div>
+      </div>
+      <div class="card-body">
+        <div class="chart-wrap"><canvas id="chart-pnl" role="img" aria-label="Cumulative PnL"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Winrate % per Week</div>
+      </div>
+      <div class="card-body">
+        <div class="chart-wrap"><canvas id="chart-wr" role="img" aria-label="Winrate per week"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">Status Breakdown</div></div>
+      <div id="status-bars"></div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-log" class="section">
+  <div class="page-header">
+    <div class="header-label">All Weeks</div>
+    <div class="header-title">Weekly <em>Log</em></div>
+  </div>
+  <div class="card" style="margin:16px 20px 0; border-radius:var(--radius)">
+    <div id="week-list"></div>
+  </div>
+</div>
+
+<div id="tab-add" class="section">
+  <div class="page-header">
+    <div class="header-label">Record</div>
+    <div class="header-title">New <em>Entry</em></div>
+  </div>
+  <div class="content">
+    <div class="card">
+      <div class="card-body" style="padding-top:18px">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Period</label>
+            <input class="form-input" id="f-date" type="text" placeholder="27 Apr – 3 May">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Week</label>
+            <input class="form-input" id="f-week" type="text" placeholder="Week 27">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Total Trades</label>
+            <input class="form-input" id="f-trades" type="number" inputmode="numeric" placeholder="0">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Wins</label>
+            <input class="form-input" id="f-wins" type="number" inputmode="numeric" placeholder="0">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Gross Profit $</label>
+            <input class="form-input" id="f-profit" type="number" inputmode="decimal" step="0.01" placeholder="0.00">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Gross Loss $</label>
+            <input class="form-input" id="f-loss" type="number" inputmode="decimal" step="0.01" placeholder="0.00">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">TP Hits</label>
+            <input class="form-input" id="f-tp" type="number" inputmode="numeric" placeholder="0">
+          </div>
+          <div class="form-group">
+            <label class="form-label">SL Hits</label>
+            <input class="form-input" id="f-sl" type="number" inputmode="numeric" placeholder="0">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Status</label>
+          <select class="form-select" id="f-status">
+            <option value="Survival">Survival</option>
+            <option value="Semi-Dead">Semi-Dead</option>
+            <option value="Dead">Dead</option>
+            <option value="Ultimate">Ultimate</option>
+          </select>
+        </div>
+        <button class="btn-save" onclick="addEntry()">Save Entry</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bottom Nav -->
+<nav class="bottom-nav">
+  <button class="nav-item active" onclick="goTab('overview')" id="nav-overview">
+    <div class="nav-icon">
+      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><rect x="3" y="13" width="7" height="8" rx="1"/><rect x="14" y="3" width="7" height="18" rx="1"/><rect x="3" y="3" width="7" height="7" rx="1"/></svg>
+    </div>
+    <span>Overview</span>
+    <div class="nav-dot"></div>
+  </button>
+  <button class="nav-item" onclick="goTab('log')" id="nav-log">
+    <div class="nav-icon">
+      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="12" y2="16"/></svg>
+    </div>
+    <span>Log</span>
+    <div class="nav-dot"></div>
+  </button>
+  <button class="nav-item" onclick="goTab('add')" id="nav-add">
+    <div class="nav-icon">
+      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+    </div>
+    <span>New Entry</span>
+    <div class="nav-dot"></div>
+  </button>
+</nav>
+
+<div class="toast" id="toast">Saved ✓</div>
+
+<script>
+const RAW = [
+  {w:"Week 1",d:"27–31 Oct",trades:17,wins:11,profit:333.84,loss:43.97,tp:2,sl:4,status:"Ultimate"},
+  {w:"Week 2",d:"3–7 Nov",trades:44,wins:25,profit:296.94,loss:119.56,tp:1,sl:10,status:"Ultimate"},
+  {w:"Week 3",d:"10–15 Nov",trades:61,wins:33,profit:477.34,loss:210.82,tp:2,sl:16,status:"Ultimate"},
+  {w:"Week 4",d:"17–21 Nov",trades:122,wins:62,profit:748.60,loss:526.87,tp:7,sl:44,status:"Ultimate"},
+  {w:"Week 5",d:"22–28 Nov",trades:65,wins:33,profit:556.61,loss:425.88,tp:0,sl:20,status:"Ultimate"},
+  {w:"Week 6",d:"1–7 Dec",trades:50,wins:39,profit:347.78,loss:198.98,tp:0,sl:7,status:"Survival"},
+  {w:"Week 7",d:"8–14 Dec",trades:37,wins:25,profit:347.23,loss:126.76,tp:0,sl:5,status:"Survival"},
+  {w:"Week 8",d:"15–21 Dec",trades:25,wins:18,profit:362.90,loss:67.59,tp:0,sl:3,status:"Survival"},
+  {w:"Week 9",d:"22–28 Dec",trades:16,wins:10,profit:158.39,loss:59.61,tp:0,sl:6,status:"Survival"},
+  {w:"Week 10",d:"29 Dec–4 Jan",trades:27,wins:24,profit:351.98,loss:41.40,tp:0,sl:1,status:"Survival"},
+  {w:"Week 11",d:"5–11 Jan",trades:20,wins:18,profit:343.23,loss:11.27,tp:0,sl:2,status:"Survival"},
+  {w:"Week 12",d:"12–18 Jan",trades:16,wins:13,profit:330.56,loss:57.85,tp:0,sl:3,status:"Survival"},
+  {w:"Week 13",d:"19–25 Jan",trades:8,wins:5,profit:286.75,loss:52.23,tp:0,sl:1,status:"Survival"},
+  {w:"Week 14",d:"26–30 Jan",trades:43,wins:27,profit:1050.89,loss:276.00,tp:0,sl:16,status:"Survival"},
+  {w:"Week 15-18",d:"1–28 Feb",trades:12,wins:7,profit:144.79,loss:882.59,tp:0,sl:5,status:"Dead"},
+  {w:"Week 19-23",d:"1–31 Mar",trades:45,wins:29,profit:572.39,loss:547.43,tp:0,sl:13,status:"Semi-Dead"},
+  {w:"Week 24",d:"1–12 Apr",trades:28,wins:23,profit:659.38,loss:170.64,tp:2,sl:5,status:"Survival"},
+  {w:"Week 25",d:"13–19 Apr",trades:34,wins:30,profit:608.44,loss:86.33,tp:0,sl:5,status:"Survival"},
+  {w:"Week 26",d:"20–26 Apr",trades:46,wins:39,profit:376.67,loss:429.95,tp:0,sl:7,status:"Semi-Dead"},
+];
+
+let db = RAW.map(r => ({...r, net: parseFloat((r.profit - r.loss).toFixed(2))}));
+
+function wr(r) { return r.trades > 0 ? ((r.wins/r.trades)*100) : 0; }
+function fmtMoney(n, showSign=true) {
+  const abs = Math.abs(n).toLocaleString('en-US', {minimumFractionDigits:2,maximumFractionDigits:2});
+  if (!showSign) return '$' + abs;
+  return (n >= 0 ? '+$' : '-$') + abs;
+}
+function statusClass(s) {
+  return s==='Survival'?'b-survival':s==='Dead'?'b-dead':s==='Ultimate'?'b-ultimate':'b-semi';
+}
+function statusColor(s) {
+  return s==='Survival'?'#2da06b':s==='Dead'?'#c0392b':s==='Ultimate'?'#5b4da8':'#996600';
+}
+
+let charts = {};
+function destroyChart(id) { if(charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+const chartDefaults = {
+  responsive: true, maintainAspectRatio: false,
+  plugins: { legend: { display: false } },
+};
+
+function renderStats() {
+  const totalNet = db.reduce((a,b)=>a+b.net, 0);
+  const totalTrades = db.reduce((a,b)=>a+b.trades, 0);
+  const avgWR = db.reduce((a,b)=>a+wr(b),0)/db.length;
+  const best = db.reduce((a,b)=>b.net>a.net?b:a);
+  const worst = db.reduce((a,b)=>b.net<a.net?b:a);
+  const totalWins = db.reduce((a,b)=>a+b.wins, 0);
+
+  document.getElementById('stat-scroll').innerHTML = [
+    ['Net P/L', fmtMoney(totalNet), totalNet>=0?'pos':'neg'],
+    ['Trades', totalTrades.toLocaleString(), ''],
+    ['Avg WR', avgWR.toFixed(1)+'%', ''],
+    ['Best Wk', fmtMoney(best.net), 'pos'],
+    ['Worst Wk', fmtMoney(worst.net), 'neg'],
+    ['Weeks', db.length+'', ''],
+  ].map(([l,v,c])=>`
+    <div class="stat-pill">
+      <div class="stat-pill-label">${l}</div>
+      <div class="stat-pill-val ${c}">${v}</div>
+    </div>
+  `).join('');
+
+  document.getElementById('summary-banner').innerHTML = `
+    <div>
+      <div class="banner-label">Total Net P/L</div>
+      <div class="banner-val ${totalNet>=0?'pos':'neg'}">${fmtMoney(totalNet)}</div>
+      <div class="banner-sub">${db.length} weeks · ${totalTrades} trades</div>
+    </div>
+    <div class="banner-right">
+      <div class="banner-label">Overall WR</div>
+      <div style="font-family:'Instrument Serif',serif;font-size:32px;line-height:1;">${((totalWins/totalTrades)*100).toFixed(1)}%</div>
+    </div>
+  `;
+}
+
+function renderCharts() {
+  const labels = db.map(r => r.w.replace('Week ','W'));
+  let cum = 0;
+  const cumData = db.map(r => { cum += r.net; return parseFloat(cum.toFixed(2)); });
+  const wrs = db.map(r => parseFloat(wr(r).toFixed(1)));
+  const tickStyle = { color:'#b0aea6', font:{ size:10, family:'DM Sans' } };
+  const gridColor = '#f0ede6';
+
+  destroyChart('pnl');
+  charts['pnl'] = new Chart(document.getElementById('chart-pnl'), {
+    type: 'line',
+    data: { labels, datasets: [{
+      data: cumData,
+      borderColor: '#1a1916', backgroundColor: 'rgba(26,25,22,0.05)',
+      fill: true, tension: 0.35, pointRadius: 2, borderWidth: 1.5,
+      pointBackgroundColor: '#1a1916',
+    }]},
+    options: { ...chartDefaults,
+      scales: {
+        x: { grid:{color:gridColor}, ticks:{...tickStyle, maxRotation:0, autoSkip:true, maxTicksLimit:7} },
+        y: { grid:{color:gridColor}, ticks:{...tickStyle, callback:v=>'$'+v} }
+      }
+    }
+  });
+
+  destroyChart('wr');
+  charts['wr'] = new Chart(document.getElementById('chart-wr'), {
+    type: 'bar',
+    data: { labels, datasets: [{
+      data: wrs,
+      backgroundColor: wrs.map(v => v>=70?'rgba(45,160,107,0.75)': v>=50?'rgba(26,25,22,0.25)':'rgba(192,57,43,0.6)'),
+      borderRadius: 4, borderSkipped: false,
+    }]},
+    options: { ...chartDefaults,
+      scales: {
+        x: { grid:{display:false}, ticks:{...tickStyle, maxRotation:0, autoSkip:true, maxTicksLimit:7} },
+        y: { min:0, max:100, grid:{color:gridColor}, ticks:{...tickStyle, callback:v=>v+'%'} }
+      }
+    }
+  });
+}
+
+function renderStatusBars() {
+  const counts = {Survival:0,Dead:0,'Semi-Dead':0,Ultimate:0};
+  db.forEach(r => { if(r.status in counts) counts[r.status]++; });
+  const total = db.length;
+  document.getElementById('status-bars').innerHTML = Object.entries(counts).map(([k,v]) => {
+    const pct = Math.round((v/total)*100);
+    return `<div class="status-item">
+      <div class="status-row">
+        <div class="status-name-row"><div class="s-dot" style="background:${statusColor(k)}"></div>${k}</div>
+        <div class="status-pct">${v} สัปดาห์ · ${pct}%</div>
+      </div>
+      <div class="prog-track"><div class="prog-fill" style="width:${pct}%;background:${statusColor(k)}"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function renderLog() {
+  document.getElementById('week-list').innerHTML = db.map(r => {
+    const w = wr(r).toFixed(1);
+    return `<div class="week-item">
+      <div>
+        <div class="week-top">
+          <div class="week-name">${r.w}</div>
+          <div class="net-val ${r.net>=0?'pos':'neg'}">${fmtMoney(r.net)}</div>
+        </div>
+        <div class="week-date">${r.d}</div>
+        <div class="week-bottom">
+          <div class="week-stats">
+            <div class="week-stat"><span>${r.trades}</span> trades</div>
+            <div class="week-stat"><span>${w}%</span> WR</div>
+          </div>
+          <span class="badge ${statusClass(r.status)}">${r.status}</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function addEntry() {
+  const date = document.getElementById('f-date').value.trim();
+  const week = document.getElementById('f-week').value.trim();
+  const trades = parseInt(document.getElementById('f-trades').value)||0;
+  const wins = parseInt(document.getElementById('f-wins').value)||0;
+  const profit = parseFloat(document.getElementById('f-profit').value)||0;
+  const loss = parseFloat(document.getElementById('f-loss').value)||0;
+  const tp = parseInt(document.getElementById('f-tp').value)||0;
+  const sl = parseInt(document.getElementById('f-sl').value)||0;
+  const status = document.getElementById('f-status').value;
+  if(!date || !week || trades===0) { alert('กรุณากรอกข้อมูลให้ครบ'); return; }
+  const net = parseFloat((profit-loss).toFixed(2));
+  db.push({w:week,d:date,trades,wins,profit,loss,tp,sl,status,net});
+  renderAll();
+  showToast('Saved ✓');
+  ['f-date','f-week','f-trades','f-wins','f-profit','f-loss','f-tp','f-sl'].forEach(id => document.getElementById(id).value='');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+let chartsRendered = false;
+function renderAll() {
+  renderStats();
+  renderStatusBars();
+  renderLog();
+  if(document.getElementById('tab-overview').classList.contains('active')) {
+    renderCharts(); chartsRendered = true;
+  } else { chartsRendered = false; }
+}
+
+function goTab(id) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+  document.getElementById('nav-'+id).classList.add('active');
+  if(id==='overview' && !chartsRendered) { renderCharts(); chartsRendered=true; }
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+renderAll();
+</script>
+</body>
+</html>
